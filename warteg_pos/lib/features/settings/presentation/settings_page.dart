@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/widgets/responsive_frame.dart';
 import '../../../shared/providers.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
@@ -72,8 +73,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pengaturan')),
-      body: ListView(
-        children: [
+      body: ResponsiveFrame(
+        child: ListView(
+          children: [
           const ListTile(
             title: Text('PPN / Pajak', style: TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('Atur apakah transaksi dikenakan PPN'),
@@ -149,6 +151,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             },
           ),
         ],
+        ),
       ),
     );
   }

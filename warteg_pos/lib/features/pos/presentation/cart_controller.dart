@@ -83,6 +83,12 @@ class CartNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  int productQtyInCart(int productId) {
+    return _state.items
+        .where((i) => i.productId == productId)
+        .fold(0, (sum, i) => sum + i.qty);
+  }
+
   void clear() {
     _state = CartState(applyTax: _defaultApplyTax, taxRate: _defaultTaxRate);
     notifyListeners();

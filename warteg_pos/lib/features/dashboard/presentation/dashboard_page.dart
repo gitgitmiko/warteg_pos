@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/utils/currency_format.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/big_button.dart';
+import '../../../core/widgets/responsive_frame.dart';
 import '../../../shared/providers.dart';
 import '../data/dashboard_repository.dart';
 
@@ -30,9 +32,10 @@ class DashboardPage extends ConsumerWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(dashboardStatsProvider),
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
+        child: ResponsiveFrame(
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
             Text('Kasir : ${session.user?.name ?? '-'}',
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
@@ -45,22 +48,27 @@ class DashboardPage extends ConsumerWidget {
                 child: CircularProgressIndicator(),
               )),
               error: (e, _) => Text('Gagal memuat: $e'),
-              data: (DashboardStats s) => LayoutBuilder(builder: (context, c) {
-                final wide = c.maxWidth > 700;
+              data: (DashboardStats s) {
+                final cols = Responsive.statCardColumns(context);
                 final cards = [
                   _StatCard(title: 'Penjualan Hari Ini', value: formatRp(s.salesToday), color: const Color(0xFF1B5E20)),
                   _StatCard(title: 'Transaksi', value: '${s.transactionsToday}', color: const Color(0xFF1565C0)),
                   _StatCard(title: 'Produk Terjual', value: '${s.itemsSoldToday}', color: const Color(0xFFF9A825)),
                 ];
-                if (wide) {
-                  return Row(children: [
-                    for (final card in cards) Expanded(child: Padding(padding: const EdgeInsets.only(right: 12), child: card)),
-                  ]);
-                }
-                return Column(children: [
-                  for (final card in cards) Padding(padding: const EdgeInsets.only(bottom: 12), child: card),
-                ]);
-              }),
+                return LayoutBuilder(
+                  builder: (context, c) {
+                    final itemW = (c.maxWidth - (12 * (cols - 1))) / cols;
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        for (final card in cards)
+                          SizedBox(width: cols == 1 ? c.maxWidth : itemW, child: card),
+                      ],
+                    );
+                  },
+                );
+              },
             ),
             const SizedBox(height: 24),
             BigButton(
@@ -107,6 +115,7 @@ class DashboardPage extends ConsumerWidget {
               label: const Text('Tutup Shift'),
             ),
           ],
+          ),
         ),
       ),
     );

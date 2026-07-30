@@ -144,18 +144,18 @@ class _CatalogPageState extends ConsumerState<CatalogPage> with SingleTickerProv
               }
             },
           ),
+          IconButton(
+            tooltip: 'Tambah',
+            icon: const Icon(Icons.add),
+            onPressed: () {
+              if (_tabs.index == 0) {
+                _editProduct();
+              } else {
+                _editCategory();
+              }
+            },
+          ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          if (_tabs.index == 0) {
-            _editProduct();
-          } else {
-            _editCategory();
-          }
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah'),
       ),
       body: TabBarView(
         controller: _tabs,
@@ -178,6 +178,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> with SingleTickerProv
                   loading: () => const Center(child: CircularProgressIndicator()),
                   error: (e, _) => Center(child: Text('$e')),
                   data: (list) => ListView.separated(
+                    padding: const EdgeInsets.only(bottom: 88),
                     itemCount: list.length,
                     separatorBuilder: (_, __) => const Divider(height: 1),
                     itemBuilder: (_, i) {
@@ -204,6 +205,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> with SingleTickerProv
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, _) => Center(child: Text('$e')),
             data: (list) => ListView.separated(
+              padding: const EdgeInsets.only(bottom: 88),
               itemCount: list.length,
               separatorBuilder: (_, __) => const Divider(height: 1),
               itemBuilder: (_, i) {

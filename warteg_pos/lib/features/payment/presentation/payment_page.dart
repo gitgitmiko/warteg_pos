@@ -8,6 +8,8 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/currency_format.dart';
 import '../../../core/widgets/big_button.dart';
+import '../../../core/widgets/responsive_frame.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../shared/providers.dart';
 import '../../pos/data/order_repository.dart';
 import '../../pos/presentation/pos_page.dart';
@@ -159,9 +161,11 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Pembayaran')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
+      body: ResponsiveFrame(
+        maxWidth: Responsive.formMaxWidth(context),
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
           Text(formatRp(cart.total),
               style: Theme.of(context).textTheme.displaySmall?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
@@ -224,6 +228,7 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
             onPressed: _busy ? null : _pay,
           ),
         ],
+        ),
       ),
     );
   }

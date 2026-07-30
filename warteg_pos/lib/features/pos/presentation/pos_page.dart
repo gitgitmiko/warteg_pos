@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/utils/currency_format.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/big_button.dart';
 import '../../../shared/providers.dart';
 import '../data/order_repository.dart';
@@ -349,43 +350,262 @@ class _PosPageState extends ConsumerState<PosPage> {
     );
   }
 
-  Widget _productPane(List<Product> products) {
+  Widget _productPane(List<Product> products, CartState cart) {
+    final tileExtent = Responsive.productTileExtent(context);
     return GridView.builder(
-      padding: const EdgeInsets.all(12),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 180,
-        childAspectRatio: 1.05,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
+      padding: EdgeInsets.all(context.pagePadding * 0.75),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: tileExtent,
+        childAspectRatio: context.isExpandedLayout ? 1.1 : 1.05,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
       ),
       itemCount: products.length,
       itemBuilder: (_, i) {
         final p = products[i];
+        final qty = cart.items
+            .where((item) => item.productId == p.id)
+            .fold(0, (sum, item) => sum + item.qty);
         return Material(
           color: Theme.of(context).colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
             onTap: () => _addProduct(p),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(p.name,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            child: Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          p.name,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      Text(
+                        formatRp(p.price),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text('Stok ${p.stock}', style: Theme.of(context).textTheme.bodySmall),
+                    ],
                   ),
-                  Text(formatRp(p.price), style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
-                  Text('Stok ${p.stock}', style: Theme.of(context).textTheme.bodySmall),
-                ],
-              ),
+                ),
+                if (qty > 0)
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: CircleAvatar(
+                      radius: 14,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      child: Text(
+                        '$qty',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onPrimary,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _cartItemTile(int index, CartItem item) {
+    final subtitle = [
+      if (item.modifiers.isNotEmpty) item.modifiers.map((m) => m.name).join(', '),
+      if (item.note != null) item.note!,
+      if (item.splitGroup > 0) 'Bill ${item.splitGroup == 0 ? 'A' : 'B'}',
+    ].where((e) => e.isNotEmpty).join(' · ');
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(item.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            if (subtitle.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+            ],
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text(
+                  formatRp(item.lineTotal),
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                const Spacer(),
+                _qtyButton(
+                  icon: Icons.remove,
+                  onPressed: () => ref.read(cartProvider).updateQty(index, item.qty - 1),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    '${item.qty}',
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                _qtyButton(
+                  icon: Icons.add,
+                  onPressed: () => ref.read(cartProvider).updateQty(index, item.qty + 1),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _qtyButton({required IconData icon, required VoidCallback onPressed}) {
+    return Material(
+      color: Theme.of(context).colorScheme.secondaryContainer,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(12),
+        child: SizedBox(
+          width: AppConstants.minTouchTarget,
+          height: AppConstants.minTouchTarget,
+          child: Icon(icon, size: 22),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openCartSheet() async {
+    if (ref.read(cartProvider).state.items.isEmpty) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => Consumer(
+        builder: (context, ref, _) {
+          final cart = ref.watch(cartProvider).state;
+          if (cart.items.isEmpty) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (Navigator.canPop(ctx)) Navigator.pop(ctx);
+            });
+            return const SizedBox.shrink();
+          }
+
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.72,
+            minChildSize: 0.45,
+            maxChildSize: 0.92,
+            builder: (_, scrollCtrl) => Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Row(
+                    children: [
+                      Text('Keranjang (${cart.items.length} item)', style: Theme.of(context).textTheme.titleLarge),
+                      const Spacer(),
+                      IconButton(
+                        onPressed: () {
+                          ref.read(cartProvider).clear();
+                          Navigator.pop(ctx);
+                        },
+                        icon: const Icon(Icons.delete_sweep_outlined),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    controller: scrollCtrl,
+                    itemCount: cart.items.length,
+                    itemBuilder: (_, i) => _cartItemTile(i, cart.items[i]),
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 16 + MediaQuery.paddingOf(context).bottom),
+                  child: Column(
+                    children: [
+                      _row('TOTAL', formatRp(cart.total), bold: true),
+                      const SizedBox(height: 10),
+                      BigButton(
+                        label: 'Bayar',
+                        icon: Icons.payments,
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          context.push('/payment');
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _mobileCartBar(CartState cart) {
+    final itemCount = cart.items.fold<int>(0, (s, i) => s + i.qty);
+    return Material(
+      elevation: 10,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: _openCartSheet,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('$itemCount item dipilih', style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(formatRp(cart.total), style: Theme.of(context).textTheme.titleMedium),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: _openCartSheet,
+                icon: const Icon(Icons.shopping_cart_outlined),
+                label: const Text('Keranjang'),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: () => context.push('/payment'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(88, AppConstants.minTouchTarget),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                ),
+                child: const Text('Bayar'),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -410,46 +630,7 @@ class _PosPageState extends ConsumerState<PosPage> {
         Expanded(
           child: ListView.builder(
             itemCount: cart.items.length,
-            itemBuilder: (_, i) {
-              final item = cart.items[i];
-              return ListTile(
-                title: Text('${item.qty}x ${item.name}'),
-                subtitle: Text([
-                  if (item.modifiers.isNotEmpty) item.modifiers.map((m) => m.name).join(', '),
-                  if (item.note != null) item.note!,
-                  if (item.splitGroup > 0) 'Bill ${item.splitGroup == 0 ? 'A' : 'B'}',
-                ].where((e) => e.toString().isNotEmpty).join(' · ')),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      onPressed: () => ref.read(cartProvider).updateQty(i, item.qty - 1),
-                      icon: const Icon(Icons.remove_circle_outline),
-                    ),
-                    Text('${item.qty}', style: const TextStyle(fontSize: 16)),
-                    IconButton(
-                      onPressed: () => ref.read(cartProvider).updateQty(i, item.qty + 1),
-                      icon: const Icon(Icons.add_circle_outline),
-                    ),
-                  ],
-                ),
-                onTap: () async {
-                  final ctrl = TextEditingController(text: item.note ?? '');
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text('Catatan Item'),
-                      content: TextField(controller: ctrl),
-                      actions: [
-                        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
-                        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('OK')),
-                      ],
-                    ),
-                  );
-                  if (ok == true) ref.read(cartProvider).setNote(i, ctrl.text.trim());
-                },
-              );
-            },
+            itemBuilder: (_, i) => _cartItemTile(i, cart.items[i]),
           ),
         ),
         Padding(
@@ -500,6 +681,74 @@ class _PosPageState extends ConsumerState<PosPage> {
     );
   }
 
+  Widget _categoryChips(List<Category> cats) {
+    return SizedBox(
+      height: context.isPhoneLayout ? 56 : 60,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(horizontal: context.pagePadding * 0.75, vertical: 6),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: const Text('Semua'),
+              selected: _categoryId == null,
+              onSelected: (_) => setState(() => _categoryId = null),
+            ),
+          ),
+          for (final c in cats)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(c.name),
+                selected: _categoryId == c.id,
+                onSelected: (_) => setState(() => _categoryId = c.id),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _phoneBody(List<Category> cats, List<Product> products, CartState cart) {
+    return Column(
+      children: [
+        _categoryChips(cats),
+        Expanded(child: _productPane(products, cart)),
+        if (cart.items.isNotEmpty) _mobileCartBar(cart),
+      ],
+    );
+  }
+
+  Widget _tabletBody(List<Category> cats, List<Product> products, CartState cart) {
+    return Column(
+      children: [
+        _categoryChips(cats),
+        Expanded(
+          child: Row(
+            children: [
+              Expanded(child: _productPane(products, cart)),
+              const VerticalDivider(width: 1),
+              SizedBox(width: Responsive.cartPaneWidth(context), child: _cartPane(cart)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _expandedBody(List<Category> cats, List<Product> products, CartState cart) {
+    return Row(
+      children: [
+        SizedBox(width: Responsive.categoryPaneWidth(context), child: _categoryPane(cats)),
+        const VerticalDivider(width: 1),
+        Expanded(flex: 3, child: _productPane(products, cart)),
+        const VerticalDivider(width: 1),
+        SizedBox(width: Responsive.cartPaneWidth(context), child: _cartPane(cart)),
+      ],
+    );
+  }
+
   Widget _row(String label, String value, {bool bold = false}) {
     final style = TextStyle(fontSize: bold ? 20 : 16, fontWeight: bold ? FontWeight.w800 : FontWeight.w500);
     return Padding(
@@ -524,7 +773,7 @@ class _PosPageState extends ConsumerState<PosPage> {
     final cats = ref.watch(categoriesProvider).valueOrNull ?? [];
     final products = ref.watch(productsProvider((categoryId: _categoryId, query: _search.text))).valueOrNull ?? [];
     final cart = ref.watch(cartProvider).state;
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final layout = context.screenLayout;
 
     return Scaffold(
       appBar: AppBar(
@@ -537,7 +786,7 @@ class _PosPageState extends ConsumerState<PosPage> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            padding: EdgeInsets.fromLTRB(context.pagePadding * 0.75, 8, context.pagePadding * 0.75, 0),
             child: TextField(
               controller: _search,
               decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Cari menu'),
@@ -545,54 +794,11 @@ class _PosPageState extends ConsumerState<PosPage> {
             ),
           ),
           Expanded(
-            child: wide
-                ? Row(
-                    children: [
-                      SizedBox(width: 180, child: _categoryPane(cats)),
-                      const VerticalDivider(width: 1),
-                      Expanded(flex: 3, child: _productPane(products)),
-                      const VerticalDivider(width: 1),
-                      SizedBox(width: 340, child: _cartPane(cart)),
-                    ],
-                  )
-                : Column(
-                    children: [
-                      SizedBox(
-                        height: 52,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: ChoiceChip(
-                                label: const Text('Semua'),
-                                selected: _categoryId == null,
-                                onSelected: (_) => setState(() => _categoryId = null),
-                              ),
-                            ),
-                            for (final c in cats)
-                              Padding(
-                                padding: const EdgeInsets.all(6),
-                                child: ChoiceChip(
-                                  label: Text(c.name),
-                                  selected: _categoryId == c.id,
-                                  onSelected: (_) => setState(() => _categoryId = c.id),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      Expanded(child: _productPane(products)),
-                      SizedBox(
-                        height: MediaQuery.sizeOf(context).height * 0.38,
-                        child: Material(
-                          elevation: 8,
-                          child: _cartPane(cart),
-                        ),
-                      ),
-                    ],
-                  ),
+            child: switch (layout) {
+              ScreenLayout.phone => _phoneBody(cats, products, cart),
+              ScreenLayout.tablet => _tabletBody(cats, products, cart),
+              ScreenLayout.expanded => _expandedBody(cats, products, cart),
+            },
           ),
         ],
       ),

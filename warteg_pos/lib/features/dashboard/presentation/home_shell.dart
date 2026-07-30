@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/utils/responsive.dart';
+
 class HomeShell extends StatelessWidget {
   const HomeShell({super.key, required this.child});
 
@@ -23,7 +25,8 @@ class HomeShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.toString();
     final selected = _index(location);
-    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final wide = context.isExpandedLayout;
+    final screenW = MediaQuery.sizeOf(context).width;
 
     final destinations = const [
       NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Home'),
@@ -58,8 +61,8 @@ class HomeShell extends StatelessWidget {
             NavigationRail(
               selectedIndex: selected,
               onDestinationSelected: go,
-              extended: MediaQuery.sizeOf(context).width >= 1100,
-              labelType: MediaQuery.sizeOf(context).width >= 1100
+              extended: screenW >= 1100,
+              labelType: screenW >= 1100
                   ? NavigationRailLabelType.none
                   : NavigationRailLabelType.all,
               destinations: const [
@@ -89,13 +92,16 @@ class HomeShell extends StatelessWidget {
         selectedIndex: selected,
         destinations: destinations,
         onDestinationSelected: go,
+        labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+        height: 72,
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => context.push('/pos'),
         icon: const Icon(Icons.point_of_sale),
         label: const Text('Kasir'),
+        heroTag: 'home-kasir-fab',
       ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endDocked,
     );
   }
 }
