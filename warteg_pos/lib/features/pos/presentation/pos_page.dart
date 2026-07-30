@@ -24,6 +24,17 @@ class _PosPageState extends ConsumerState<PosPage> {
   final _search = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadTaxSettings());
+  }
+
+  Future<void> _loadTaxSettings() async {
+    final settings = await ref.read(settingsRepoProvider).taxSettings();
+    ref.read(cartProvider).loadTaxSettings(enabled: settings.enabled, rate: settings.rate);
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     super.dispose();
@@ -236,6 +247,7 @@ class _PosPageState extends ConsumerState<PosPage> {
           tableName: cart.state.tableName,
           discount: cart.state.discount,
           applyTax: cart.state.applyTax,
+          taxRate: cart.state.taxRate,
         );
     cart.clear();
     if (mounted) {
@@ -458,7 +470,22 @@ class _PosPageState extends ConsumerState<PosPage> {
                   ),
                 ],
               ),
-              _row('PPN', formatRp(cart.tax)),
+              Row(
+                children: [
+                  Expanded(
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'PPN (${(cart.taxRate * 100).toStringAsFixed(0)}%)',
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                      value: cart.applyTax,
+                      onChanged: (v) => ref.read(cartProvider).setApplyTax(v),
+                    ),
+                  ),
+                  Text(formatRp(cart.tax), style: const TextStyle(fontSize: 16)),
+                ],
+              ),
               _row('TOTAL', formatRp(cart.total), bold: true),
               const SizedBox(height: 8),
               BigButton(
@@ -488,6 +515,12 @@ class _PosPageState extends ConsumerState<PosPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(taxSettingsProvider, (prev, next) {
+      next.whenData((settings) {
+        ref.read(cartProvider).loadTaxSettings(enabled: settings.enabled, rate: settings.rate);
+      });
+    });
+
     final cats = ref.watch(categoriesProvider).valueOrNull ?? [];
     final products = ref.watch(productsProvider((categoryId: _categoryId, query: _search.text))).valueOrNull ?? [];
     final cart = ref.watch(cartProvider).state;

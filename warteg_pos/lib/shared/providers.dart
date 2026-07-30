@@ -11,6 +11,7 @@ import '../features/payment/data/payment_repository.dart';
 import '../features/pos/data/order_repository.dart';
 import '../features/printer/data/printer_service.dart';
 import '../features/report/data/report_repository.dart';
+import '../features/settings/data/settings_repository.dart';
 import '../features/shift/data/shift_repository.dart';
 import '../injection.dart';
 import 'services/session_service.dart';
@@ -28,6 +29,7 @@ final historyRepoProvider = Provider((ref) => getIt<HistoryRepository>());
 final reportRepoProvider = Provider((ref) => getIt<ReportRepository>());
 final kitchenRepoProvider = Provider((ref) => getIt<KitchenRepository>());
 final backupRepoProvider = Provider((ref) => getIt<BackupRepository>());
+final settingsRepoProvider = Provider((ref) => getIt<SettingsRepository>());
 final printerServiceProvider = Provider((ref) => getIt<PrinterService>());
 final syncQueueProvider = Provider((ref) => getIt<SyncQueueService>());
 final dbProvider = Provider((ref) => getIt<AppDatabase>());
@@ -50,4 +52,8 @@ final kitchenOrdersProvider = StreamProvider<List<Order>>((ref) {
 
 final dashboardStatsProvider = FutureProvider<DashboardStats>((ref) {
   return ref.watch(dashboardRepoProvider).todayStats();
+});
+
+final taxSettingsProvider = FutureProvider<TaxSettings>((ref) {
+  return ref.watch(settingsRepoProvider).taxSettings();
 });

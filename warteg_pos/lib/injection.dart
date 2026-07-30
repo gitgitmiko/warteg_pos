@@ -11,6 +11,7 @@ import 'features/payment/data/payment_repository.dart';
 import 'features/pos/data/order_repository.dart';
 import 'features/printer/data/printer_service.dart';
 import 'features/report/data/report_repository.dart';
+import 'features/settings/data/settings_repository.dart';
 import 'features/shift/data/shift_repository.dart';
 import 'shared/services/session_service.dart';
 import 'shared/services/sync_queue_service.dart';
@@ -33,5 +34,6 @@ Future<void> configureDependencies() async {
   getIt.registerLazySingleton(() => ReportRepository(getIt<AppDatabase>()));
   getIt.registerLazySingleton(() => KitchenRepository(getIt<AppDatabase>()));
   getIt.registerLazySingleton(() => BackupRepository(getIt<AppDatabase>()));
+  getIt.registerLazySingleton(() => SettingsRepository(getIt<AppDatabase>()));
   getIt.registerLazySingleton(() => PrinterService());
 }

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'dart:async';
+
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:intl/intl.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
@@ -123,12 +125,24 @@ class PrinterService {
   }
 
   Future<bool> printBytes(List<int> bytes) async {
+    try {
+      return await _printBytes(bytes).timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => false,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _printBytes(List<int> bytes) async {
     if (connectionType == 'usb') {
-      // USB stub: bytes siap dikirim via channel native.
       return connectedMac != null;
     }
-    final connected = await PrintBluetoothThermal.connectionStatus;
+    final connected = await PrintBluetoothThermal.connectionStatus
+        .timeout(const Duration(seconds: 3), onTimeout: () => false);
     if (!connected) return false;
-    return PrintBluetoothThermal.writeBytes(bytes);
+    return PrintBluetoothThermal.writeBytes(bytes)
+        .timeout(const Duration(seconds: 5), onTimeout: () => false);
   }
 }

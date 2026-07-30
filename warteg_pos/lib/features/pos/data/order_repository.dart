@@ -91,6 +91,7 @@ class OrderRepository {
     required int cashReceived,
     int discount = 0,
     bool applyTax = true,
+    double taxRate = AppConstants.taxRate,
     String orderMode = OrderModes.takeAway,
     int? tableId,
     String? tableName,
@@ -107,7 +108,7 @@ class OrderRepository {
     final subtotal = items.fold<int>(0, (s, i) => s + i.lineTotal);
     final safeDiscount = discount.clamp(0, subtotal);
     final afterDiscount = subtotal - safeDiscount;
-    final tax = applyTax ? (afterDiscount * AppConstants.taxRate).round() : 0;
+    final tax = applyTax ? (afterDiscount * taxRate).round() : 0;
     final total = afterDiscount + tax;
     final change = paymentType == PaymentTypes.cash ? (cashReceived - total).clamp(0, 1 << 31) : 0;
 
@@ -203,11 +204,12 @@ class OrderRepository {
     String? tableName,
     int discount = 0,
     bool applyTax = true,
+    double taxRate = AppConstants.taxRate,
   }) async {
     final subtotal = items.fold<int>(0, (s, i) => s + i.lineTotal);
     final safeDiscount = discount.clamp(0, subtotal);
     final afterDiscount = subtotal - safeDiscount;
-    final tax = applyTax ? (afterDiscount * AppConstants.taxRate).round() : 0;
+    final tax = applyTax ? (afterDiscount * taxRate).round() : 0;
     final total = afterDiscount + tax;
 
     return _db.transaction(() async {

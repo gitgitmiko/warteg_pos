@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/database/app_database.dart';
 import '../../../core/utils/currency_format.dart';
 import '../../../core/widgets/big_button.dart';
 import '../../../shared/providers.dart';
+import '../../pos/data/order_repository.dart';
 import '../../pos/presentation/pos_page.dart';
 
 class PaymentPage extends ConsumerStatefulWidget {
@@ -57,6 +61,7 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
             cashReceived: cash,
             discount: cart.state.discount,
             applyTax: cart.state.applyTax,
+            taxRate: cart.state.taxRate,
             orderMode: cart.state.orderMode,
             tableId: cart.state.tableId,
             tableName: cart.state.tableName,
@@ -72,15 +77,15 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
             items: items,
             payment: result.payment,
           );
-      // Cetak jika printer terhubung; abaikan jika belum.
-      await ref.read(printerServiceProvider).printBytes(bytes);
-      final kot = await ref.read(printerServiceProvider).buildKotBytes(order: result.order, items: items);
-      await ref.read(printerServiceProvider).printBytes(kot);
 
       cart.clear();
       ref.invalidate(dashboardStatsProvider);
 
       if (!mounted) return;
+
+      // Cetak di background agar pembayaran tidak stuck jika printer belum terhubung.
+      unawaited(_printReceiptAndKot(ref, result, items, bytes));
+
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
@@ -99,6 +104,11 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
             TextButton(
               onPressed: () async {
                 await ref.read(printerServiceProvider).printBytes(bytes);
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Perintah cetak dikirim ke printer')),
+                  );
+                }
               },
               child: const Text('Cetak Struk'),
             ),
@@ -123,6 +133,21 @@ class _PaymentPageState extends ConsumerState<PaymentPage> {
       setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _printReceiptAndKot(
+    WidgetRef ref,
+    CheckoutResult result,
+    List<OrderItem> items,
+    List<int> bytes,
+  ) async {
+    try {
+      await ref.read(printerServiceProvider).printBytes(bytes);
+      final kot = await ref.read(printerServiceProvider).buildKotBytes(order: result.order, items: items);
+      await ref.read(printerServiceProvider).printBytes(kot);
+    } catch (_) {
+      // Printer opsional — transaksi tetap tersimpan.
     }
   }
 

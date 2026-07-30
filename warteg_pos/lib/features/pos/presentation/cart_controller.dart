@@ -8,6 +8,7 @@ class CartState {
     this.items = const [],
     this.discount = 0,
     this.applyTax = true,
+    this.taxRate = AppConstants.taxRate,
     this.orderMode = OrderModes.takeAway,
     this.tableId,
     this.tableName,
@@ -21,6 +22,7 @@ class CartState {
   final List<CartItem> items;
   final int discount;
   final bool applyTax;
+  final double taxRate;
   final String orderMode;
   final int? tableId;
   final String? tableName;
@@ -31,13 +33,14 @@ class CartState {
   final int? heldOrderId;
 
   int get subtotal => items.fold(0, (s, i) => s + i.lineTotal);
-  int get tax => applyTax ? ((subtotal - discount.clamp(0, subtotal)) * AppConstants.taxRate).round() : 0;
+  int get tax => applyTax ? ((subtotal - discount.clamp(0, subtotal)) * taxRate).round() : 0;
   int get total => (subtotal - discount.clamp(0, subtotal)) + tax;
 
   CartState copyWith({
     List<CartItem>? items,
     int? discount,
     bool? applyTax,
+    double? taxRate,
     String? orderMode,
     int? tableId,
     String? tableName,
@@ -53,6 +56,7 @@ class CartState {
       items: items ?? this.items,
       discount: discount ?? this.discount,
       applyTax: applyTax ?? this.applyTax,
+      taxRate: taxRate ?? this.taxRate,
       orderMode: orderMode ?? this.orderMode,
       tableId: clearTable ? null : (tableId ?? this.tableId),
       tableName: clearTable ? null : (tableName ?? this.tableName),
@@ -67,10 +71,20 @@ class CartState {
 
 class CartNotifier extends ChangeNotifier {
   CartState _state = CartState();
+  bool _defaultApplyTax = true;
+  double _defaultTaxRate = AppConstants.taxRate;
+
   CartState get state => _state;
 
+  void loadTaxSettings({required bool enabled, required double rate}) {
+    _defaultApplyTax = enabled;
+    _defaultTaxRate = rate;
+    _state = _state.copyWith(applyTax: enabled, taxRate: rate);
+    notifyListeners();
+  }
+
   void clear() {
-    _state = CartState();
+    _state = CartState(applyTax: _defaultApplyTax, taxRate: _defaultTaxRate);
     notifyListeners();
   }
 
@@ -175,6 +189,8 @@ class CartNotifier extends ChangeNotifier {
       tableId: tableId,
       tableName: tableName,
       discount: discount,
+      applyTax: _defaultApplyTax,
+      taxRate: _defaultTaxRate,
       heldOrderId: orderId,
     );
     notifyListeners();
