@@ -1,0 +1,39 @@
+# Credentials & secrets
+.env
+.env.*
+*.pem
+credentials.json
+key.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
+
+# Android local SDK paths
+**/local.properties
+
+# Build artifacts
+**/build/
+**/*.apk
+**/*.aab
+**/*.ipa
+
+# Flutter / Dart
+**/.dart_tool/
+**/.flutter-plugins-dependencies
+**/.packages
+**/.pub-cache/
+**/.pub/
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*.log
+
+# Coverage & generated caches
+**/coverage/
+**/.history/
